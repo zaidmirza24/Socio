@@ -32,7 +32,8 @@ function readEnv(key) {
 }
 
 const SUPABASE_URL = readEnv("NEXT_PUBLIC_SUPABASE_URL");
-const SERVICE_ROLE_KEY = readEnv("SUPABASE_SERVICE_ROLE_KEY");
+// Secret key (sb_secret_...), or the legacy service-role key.
+const SERVICE_ROLE_KEY = readEnv("SUPABASE_SECRET_KEY") || readEnv("SUPABASE_SERVICE_ROLE_KEY");
 const APIFY_API_TOKEN = readEnv("APIFY_API_TOKEN");
 const APIFY_TASK_ID = readEnv("APIFY_TASK_ID");
 
@@ -47,7 +48,7 @@ if (!SUPABASE_URL || isPlaceholder(SUPABASE_URL)) {
   process.exit(1);
 }
 if (!SERVICE_ROLE_KEY || isPlaceholder(SERVICE_ROLE_KEY)) {
-  console.error("❌ SUPABASE_SERVICE_ROLE_KEY is not configured in .env.local");
+  console.error("❌ SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) is not configured in .env.local");
   process.exit(1);
 }
 if (!APIFY_API_TOKEN || isPlaceholder(APIFY_API_TOKEN)) {

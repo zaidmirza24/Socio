@@ -6,10 +6,13 @@ import { confirmDestructive } from "./confirm-destructive.mjs";
 // Load environment variables from .env.local
 const envContent = fs.readFileSync(".env.local", "utf8");
 const url = envContent.match(/NEXT_PUBLIC_SUPABASE_URL=(.*)/)?.[1]?.trim();
-const serviceRoleKey = envContent.match(/SUPABASE_SERVICE_ROLE_KEY=(.*)/)?.[1]?.trim();
+// Secret key (sb_secret_...), or the legacy service-role key.
+const serviceRoleKey =
+  envContent.match(/^SUPABASE_SECRET_KEY=(.*)$/m)?.[1]?.trim() ||
+  envContent.match(/^SUPABASE_SERVICE_ROLE_KEY=(.*)$/m)?.[1]?.trim();
 
 if (!url || !serviceRoleKey) {
-  console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local");
+  console.error("Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SECRET_KEY (or legacy SUPABASE_SERVICE_ROLE_KEY) in .env.local");
   process.exit(1);
 }
 

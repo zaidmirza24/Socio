@@ -45,7 +45,7 @@ Socio is an automated volunteer monitoring platform designed to track whether vo
 - **Database**: Supabase PostgreSQL with `@supabase/supabase-js` (2.46.1) and `@supabase/ssr` (0.5.2).
 - **Data Collection Engine**: Apify Cloud API (`apify-client` 2.11.4) running `apify/instagram-scraper`.
 - **Hosting**: Vercel Cloud Platform with serverless compute and edge routing.
-- **Security & Environment**: Zod-validated environment schema (`lib/env.ts`). Server-side secrets (`SUPABASE_SERVICE_ROLE_KEY`, `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET`) are never leaked to client bundles.
+- **Security & Environment**: Zod-validated environment schema (`lib/env.ts`). Server-side secrets (`SUPABASE_SECRET_KEY` or the legacy `SUPABASE_SERVICE_ROLE_KEY`, `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET`) are never leaked to client bundles; the browser only gets `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (legacy fallback `NEXT_PUBLIC_SUPABASE_ANON_KEY`).
 
 ### 2.2 Data Ingestion Audit
 In the legacy codebase (`lib/services/ingestion.ts` lines 111–171), the ingestion worker iterates through all posts returned by Apify without any filter:

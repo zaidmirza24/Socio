@@ -112,7 +112,7 @@ Daily scraping is managed independently by **Apify Schedules**. No server cron t
 ### Error Handling & Reliability
 - **Failed Runs**: If the Apify actor fails, the webhook captures the failure payload and logs the error in `collection_runs` with status `failed`.
 - **Webhook Retries**: All database writes are idempotent. If Apify re-delivers a webhook, existing posts and snapshots are updated in place without duplicate records or inflated numbers.
-- **Secret Isolation**: `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET`, and `SUPABASE_SERVICE_ROLE_KEY` reside exclusively in server-side environment variables and are never bundled into client JavaScript.
+- **Secret Isolation**: `APIFY_API_TOKEN`, `APIFY_WEBHOOK_SECRET`, and `SUPABASE_SECRET_KEY` (legacy `SUPABASE_SERVICE_ROLE_KEY`) reside exclusively in server-side environment variables and are never bundled into client JavaScript.
 
 ---
 
@@ -207,7 +207,7 @@ Team member accounts linked to Supabase Auth.
 ### Phase 0: Setup & Configuration
 - Initialize Next.js 14+ App Router project with TypeScript, Tailwind CSS, and shadcn/ui.
 - Establish strict environment variable schemas (`env.ts`) validating Apify and Supabase credentials.
-- Configure Supabase client utilities (server client with service-role, client-side browser client).
+- Configure Supabase client utilities (admin client with the secret key, client-side browser client with the publishable key).
 - Configure Apify SDK and webhook secret validation utilities.
 
 ### Phase 1: Database Schema & Authentication

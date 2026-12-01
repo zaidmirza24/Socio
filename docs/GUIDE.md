@@ -23,14 +23,17 @@ Socio tracks volunteers' Instagram (and optionally Facebook / X) posts, matches 
 | Variable | Required | What it is |
 |----------|:--------:|------------|
 | `NEXT_PUBLIC_SUPABASE_URL` | yes | Supabase project URL |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | yes | Supabase public (anon) key |
-| `SUPABASE_SERVICE_ROLE_KEY` | yes | Supabase service key. **Server only, never share** |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | yes | Supabase publishable key (`sb_publishable_...`) |
+| `SUPABASE_SECRET_KEY` | yes | Supabase secret key (`sb_secret_...`). **Server only, never share** |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | legacy | Old JWT keys, deprecated by Supabase in early 2027. Used only when the two above are unset |
 | `SETTINGS_ENCRYPTION_KEY` | recommended | Any random 32+ character string. Encrypts credentials saved in Settings |
 | `APIFY_API_TOKEN` | **no** | Optional now. Prefer pasting it in Settings |
 | `APIFY_TASK_ID`, actor IDs | **no** | Optional now. Managed in Settings |
 | `BOOTSTRAP_TOKEN` | no | Only to create the very first admin through the API |
 
-> **Set `SETTINGS_ENCRYPTION_KEY` once and never change it.** If it changes, saved credentials can't be decrypted and you'll have to paste them again. If you don't set it, Socio uses your Supabase service key as the encryption key instead. Credentials saved under the service key keep working after you add `SETTINGS_ENCRYPTION_KEY` later (Socio tries both); re-save them to move them to the new key.
+> **Set `SETTINGS_ENCRYPTION_KEY` once and never change it.** If it changes, saved credentials can't be decrypted and you'll have to paste them again. If you don't set it, Socio uses your Supabase secret key (or the legacy service-role key) as the encryption key instead. Credentials saved under an older key keep working after you add `SETTINGS_ENCRYPTION_KEY` or `SUPABASE_SECRET_KEY` later (Socio tries every key still set); re-save them to move them to the new key.
+
+> **Moving off the legacy Supabase keys:** add `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY` (everywhere the app runs), set `SETTINGS_ENCRYPTION_KEY`, then re-save the Apify token in Settings → Apify Connection. Only after that, remove `NEXT_PUBLIC_SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` and deactivate the legacy keys in Supabase.
 
 ---
 

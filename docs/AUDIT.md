@@ -210,7 +210,7 @@ The architecture is sound (adapter pattern, idempotent upserts, Zod at the edges
 | M3 | `lib/apify/trigger.ts` (~530 lines) duplicates the orchestrator and is only imported by one test (for two constants) | Move the constants, delete the file |
 | M4 | Three `any` casts break the "zero `any`" rule (`app/api/export/snapshots/route.ts:86`, `lib/supabase/reviews.ts:95-96`) | Type the joined rows |
 | M5 | `ACTIVE_SCRAPER_PROVIDER=brightdata` is accepted by the env schema but always throws | Remove from the enum until implemented |
-| M6 | Credentials fall back to the service-role key for encryption if `SETTINGS_ENCRYPTION_KEY` is unset | Set the dedicated key |
+| M6 | Credentials fall back to the Supabase secret key (or legacy service-role key) for encryption if `SETTINGS_ENCRYPTION_KEY` is unset, so rotating that key loses them | Set the dedicated key |
 | M7 | `system_settings` is readable by every logged-in user (fine for current non-secret contents) | Never store secrets there (secrets live in `integration_secrets`) |
 
 ### Low / quality
