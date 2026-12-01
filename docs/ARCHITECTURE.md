@@ -228,14 +228,14 @@ erDiagram
 ## 8. Security & Secret Segregation
 
 1. **Client vs Server Environment Variables**:
-   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are the only variables exposed to the client bundle.
-   - `SUPABASE_SERVICE_ROLE_KEY`, `APIFY_API_TOKEN`, and `APIFY_WEBHOOK_SECRET` are strictly server-side variables configured in Vercel and `.env.local`.
+   - `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (`sb_publishable_...`) are the only variables exposed to the client bundle. The legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY` is read as a fallback until it is removed.
+   - `SUPABASE_SECRET_KEY` (`sb_secret_...`; legacy fallback `SUPABASE_SERVICE_ROLE_KEY`), `APIFY_API_TOKEN`, and `APIFY_WEBHOOK_SECRET` are strictly server-side variables configured in Vercel and `.env.local`. `lib/env.ts` rejects an `sb_secret_` key placed in the public variable.
 2. **Webhook Verification**:
    - Incoming webhook calls from Apify must supply and match `APIFY_WEBHOOK_SECRET` via header or signed payload parameter.
    - Requests failing verification are rejected immediately with HTTP 401 Unauthorized.
 3. **Database Access**:
    - Row Level Security (RLS) is enabled on all PostgreSQL tables.
-   - Webhook processing executes via the server-side Supabase client using the service-role key, bypassing RLS safely within server execution context.
+   - Webhook processing executes via the server-side Supabase client using the secret key, bypassing RLS safely within server execution context.
    - Frontend operations interact via the authenticated user's session with RLS policies enforcing read/write permissions.
 
 ---

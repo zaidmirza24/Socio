@@ -9,11 +9,13 @@ export async function middleware(request: NextRequest) {
   });
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  // Publishable key, or the legacy anon key while the env is being switched over.
+  const supabasePublishableKey =
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
   // Fail closed: without Supabase config nobody can be authenticated, so protected pages and
   // APIs must not be served. (Only the login page and static assets stay reachable.)
-  if (!supabaseUrl || !supabaseAnonKey) {
+  if (!supabaseUrl || !supabasePublishableKey) {
     const path = request.nextUrl.pathname;
     if (path.startsWith("/api/")) {
       return NextResponse.json({ error: "Server is not configured (Supabase env missing)." }, { status: 503 });
@@ -24,7 +26,7 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+  const supabase = createServerClient(supabaseUrl, supabasePublishableKey, {
     cookies: {
       get(name: string) {
         return request.cookies.get(name)?.value;

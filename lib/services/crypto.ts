@@ -5,16 +5,21 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes, scryptSync, 
  *
  * Key source (in order):
  *   1. SETTINGS_ENCRYPTION_KEY  (recommended - lets you rotate independently)
- *   2. SUPABASE_SERVICE_ROLE_KEY (zero-setup fallback; already server-only)
+ *   2. SUPABASE_SECRET_KEY       (zero-setup fallback; already server-only)
+ *   3. SUPABASE_SERVICE_ROLE_KEY (legacy fallback, deprecated by Supabase)
  * Empty strings count as unset (same rule as lib/env.ts).
  *
  * Formats:
  *   v2:<iv>:<tag>:<ciphertext>  key = scrypt(material)  (written now; resists a weak, human-chosen key)
  *   v1:<iv>:<tag>:<ciphertext>  key = sha256(material)  (read-only, for values saved earlier)
  *
- * Decryption also tries the service-role key, so adding SETTINGS_ENCRYPTION_KEY later does not make
- * credentials saved under the fallback unreadable (re-saving them moves them to the new key).
+ * Decryption also tries every fallback key that is still set, so adding SETTINGS_ENCRYPTION_KEY or
+ * SUPABASE_SECRET_KEY later does not make credentials saved under an older key unreadable (re-saving
+ * them moves them to the current key). Keep SUPABASE_SERVICE_ROLE_KEY set until anything saved
+ * under it has been re-saved.
  */
+
+const FALLBACK_ENV_KEYS = ["SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"] as const;
 
 const AUTH_TAG_LENGTH = 16;
 const SCRYPT_SALT = "socio:integration-secrets:v2";
@@ -28,20 +33,24 @@ function primaryMaterial(explicitKey?: string): string {
   const material =
     nonEmpty(explicitKey) ??
     nonEmpty(process.env.SETTINGS_ENCRYPTION_KEY) ??
+    nonEmpty(process.env.SUPABASE_SECRET_KEY) ??
     nonEmpty(process.env.SUPABASE_SERVICE_ROLE_KEY);
   if (!material || material.length < 16) {
     throw new Error(
-      "Cannot encrypt credentials: set SETTINGS_ENCRYPTION_KEY (16+ chars) or SUPABASE_SERVICE_ROLE_KEY on the server."
+      "Cannot encrypt credentials: set SETTINGS_ENCRYPTION_KEY (16+ chars) or SUPABASE_SECRET_KEY on the server."
     );
   }
   return material;
 }
 
-/** Key materials to try when decrypting: the current one, then the service-role fallback. */
+/** Key materials to try when decrypting: the current one, then each fallback key still set. */
 function candidateMaterials(explicitKey?: string): string[] {
   const out = [primaryMaterial(explicitKey)];
-  const fallback = nonEmpty(process.env.SUPABASE_SERVICE_ROLE_KEY);
-  if (!explicitKey && fallback && fallback.length >= 16 && !out.includes(fallback)) out.push(fallback);
+  if (explicitKey) return out;
+  for (const name of FALLBACK_ENV_KEYS) {
+    const fallback = nonEmpty(process.env[name]);
+    if (fallback && fallback.length >= 16 && !out.includes(fallback)) out.push(fallback);
+  }
   return out;
 }
 

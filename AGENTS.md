@@ -3,7 +3,7 @@
 ## 1. Core Principles
 - **TypeScript Strict Mode**: Zero `any` types. Strict null checks enabled. All interfaces, API contracts, database models, and component props must have explicit typings.
 - **Zod Validation**: Validate all incoming data at application boundaries—specifically Apify webhook payloads, API request bodies, query parameters, and environment variables.
-- **No Secrets in Frontend Code**: Never expose API keys, Apify API tokens, Supabase service-role keys, or webhook secrets in client-side code or browser bundles. Frontend components must only access public environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`) and communicate with protected Next.js API routes or authenticated Supabase client sessions.
+- **No Secrets in Frontend Code**: Never expose API keys, Apify API tokens, Supabase secret keys (`SUPABASE_SECRET_KEY`, legacy `SUPABASE_SERVICE_ROLE_KEY`), or webhook secrets in client-side code or browser bundles. Frontend components must only access public environment variables (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`) and communicate with protected Next.js API routes or authenticated Supabase client sessions.
 - **Strict Environment Validation**: Use `.env.local` with strict environment variable validation schemas (`env.ts` or `env.mjs`) to guarantee runtime safety.
 - **Upsert, Never Insert**: All ingestion pipelines must be strictly idempotent. Rerunning a collection task or receiving duplicate webhook deliveries for the same day or same posts must update existing records or ignore duplicates without failing or inflating counts.
 - **Forbidden Automation & Hosting**:

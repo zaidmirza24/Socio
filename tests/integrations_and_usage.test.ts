@@ -68,6 +68,28 @@ describe("Credential encryption (AES-256-GCM)", () => {
     }
   });
 
+  it("decrypts values saved under the legacy service-role key after SUPABASE_SECRET_KEY is added", () => {
+    const names = ["SETTINGS_ENCRYPTION_KEY", "SUPABASE_SECRET_KEY", "SUPABASE_SERVICE_ROLE_KEY"] as const;
+    const prev = names.map((n) => process.env[n]);
+    try {
+      delete process.env.SETTINGS_ENCRYPTION_KEY;
+      delete process.env.SUPABASE_SECRET_KEY;
+      process.env.SUPABASE_SERVICE_ROLE_KEY = "legacy-service-role-material-789";
+      const enc = encryptSecret("saved-under-legacy");
+      process.env.SUPABASE_SECRET_KEY = "sb_secret_new-key-material-0123456789";
+      assert.strictEqual(decryptSecret(enc), "saved-under-legacy");
+      // New saves use the secret key, and still decrypt once the legacy key is removed.
+      const fresh = encryptSecret("saved-under-secret");
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+      assert.strictEqual(decryptSecret(fresh), "saved-under-secret");
+    } finally {
+      names.forEach((n, i) => {
+        if (prev[i] === undefined) delete process.env[n];
+        else process.env[n] = prev[i];
+      });
+    }
+  });
+
   it("masks secrets and compares in constant time", () => {
     assert.strictEqual(maskSecret(FAKE_TOKEN), "apify_api_…6789");
     assert.strictEqual(maskSecret("short"), "••••••••");

@@ -189,7 +189,10 @@ export interface IntegrationStatus {
   taskId: string | null;
   taskSource: ValueSource;
   actors: ResolvedApifyConfig["actors"];
-  encryptionKeySource: "SETTINGS_ENCRYPTION_KEY" | "SUPABASE_SERVICE_ROLE_KEY (fallback)";
+  encryptionKeySource:
+    | "SETTINGS_ENCRYPTION_KEY"
+    | "SUPABASE_SECRET_KEY (fallback)"
+    | "SUPABASE_SERVICE_ROLE_KEY (legacy fallback)";
 }
 
 export async function getIntegrationStatus(): Promise<IntegrationStatus> {
@@ -201,6 +204,8 @@ export async function getIntegrationStatus(): Promise<IntegrationStatus> {
     actors: config.actors,
     encryptionKeySource: process.env.SETTINGS_ENCRYPTION_KEY
       ? "SETTINGS_ENCRYPTION_KEY"
-      : "SUPABASE_SERVICE_ROLE_KEY (fallback)",
+      : process.env.SUPABASE_SECRET_KEY
+        ? "SUPABASE_SECRET_KEY (fallback)"
+        : "SUPABASE_SERVICE_ROLE_KEY (legacy fallback)",
   };
 }
