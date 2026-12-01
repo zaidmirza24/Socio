@@ -17,7 +17,7 @@ export interface IPlatformAdapter {
   /**
    * Generates actor input JSON for daily discovery (recent posts for handles).
    */
-  buildDiscoveryInput(handles: string[], newerThanDate?: string): Record<string, unknown>;
+  buildDiscoveryInput(handles: string[], newerThanDate?: string, postLimit?: number): Record<string, unknown>;
 
   /**
    * Generates actor input JSON for Part B 7-day engagement refresh (direct post URLs).

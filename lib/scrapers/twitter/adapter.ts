@@ -40,12 +40,21 @@ export function buildTwitterProfileUrl(handle: string): string {
 }
 
 /**
- * Zod schema for Twitter/X Scraper items (Fo9GoU5wC270BgcBr & 73fHdfmMLDzePgHob).
+ * Zod schema for Twitter/X Scraper items:
+ * - xquik/x-tweet-scraper (wAusCMrm284Voaw86, discovery): id, likeCount, retweetCount, replyCount,
+ *   createdAt ("Mon Nov 30 09:02:55 +0000 2026"), type ("tweet" | "reply" | "retweet" | ...), author.username
+ * - scraper_one/x-profile-posts-scraper (Fo9GoU5wC270BgcBr) and the refresh actor (73fHdfmMLDzePgHob)
  */
 export const rawTwitterItemSchema = z.object({
   // Error row detection
   error: z.string().optional().nullable(),
   inputUrl: z.string().optional().nullable(),
+
+  // xquik/x-tweet-scraper fields
+  id: z.union([z.string(), z.number()]).optional().nullable(),
+  retweetCount: z.number().int().optional().nullable(),
+  type: z.string().optional().nullable(),
+  isRetweet: z.boolean().optional().nullable(),
 
   // Discovery actor fields (Fo9GoU5wC270BgcBr)
   postId: z.union([z.string(), z.number()]).optional().nullable(),
@@ -60,8 +69,11 @@ export const rawTwitterItemSchema = z.object({
   author: z.object({
     name: z.string().optional().nullable(),
     screenName: z.string().optional().nullable(),
+    username: z.string().optional().nullable(),
     followersCount: z.number().int().optional().nullable(),
     friendsCount: z.number().int().optional().nullable(),
+    followers: z.number().int().optional().nullable(),
+    following: z.number().int().optional().nullable(),
     profileImageUrl: z.string().optional().nullable(),
   }).optional().nullable(),
 
@@ -77,6 +89,10 @@ export const rawTwitterItemSchema = z.object({
 }).passthrough();
 
 export type RawTwitterItem = z.infer<typeof rawTwitterItemSchema>;
+
+function nonNegative(v: number | null | undefined): number | null {
+  return typeof v === "number" && v >= 0 ? v : null;
+}
 
 /**
  * Normalizes raw Apify Twitter/X dataset output into canonical domain models.
@@ -100,8 +116,14 @@ export function normalizeTwitterDataset(rawData: unknown[]): AdapterResult {
       continue;
     }
 
+    // A retweet is someone else's post: its likes/views belong to the original author, so counting it
+    // would inflate the volunteer's engagement. Only the volunteer's own tweets, replies and quotes are kept.
+    if (data.isRetweet === true || data.type === "retweet") {
+      continue;
+    }
+
     // Resolve tweet ID
-    const rawId = data.postId ?? data.tweetId;
+    const rawId = data.postId ?? data.tweetId ?? data.id;
     if (!rawId) {
       continue;
     }
@@ -114,7 +136,7 @@ export function normalizeTwitterDataset(rawData: unknown[]): AdapterResult {
     }
 
     // Resolve author handle
-    const authorHandle = data.author?.screenName ?? data.authorUsername ?? "";
+    const authorHandle = data.author?.screenName ?? data.author?.username ?? data.authorUsername ?? "";
     const cleanHandle = extractTwitterHandle(authorHandle || postUrl);
 
     // Parse timestamp (could be Unix ms or ISO string)
@@ -145,7 +167,8 @@ export function normalizeTwitterDataset(rawData: unknown[]): AdapterResult {
     const comments = typeof data.replyCount === "number" && data.replyCount >= 0 ? data.replyCount : null;
 
     // Shares / Reposts
-    const shares = typeof data.repostCount === "number" && data.repostCount >= 0 ? data.repostCount : null;
+    const rawShares = data.repostCount ?? data.retweetCount;
+    const shares = typeof rawShares === "number" && rawShares >= 0 ? rawShares : null;
 
     // Quotes: null if absent (e.g. refresh actor), 0 only if genuinely zero
     const quotes = typeof data.quoteCount === "number" && data.quoteCount >= 0 ? data.quoteCount : null;
@@ -155,16 +178,15 @@ export function normalizeTwitterDataset(rawData: unknown[]): AdapterResult {
 
     // Thumbnail / Media extraction
     let thumbnailUrl: string | null = null;
+    let isVideo = false;
     if (data.media && data.media.length > 0) {
       const firstMedia = data.media[0];
       if (typeof firstMedia === "string") {
         thumbnailUrl = firstMedia;
       } else if (typeof firstMedia === "object" && firstMedia !== null) {
-        thumbnailUrl =
-          (firstMedia.url as string) ??
-          (firstMedia.previewUrl as string) ??
-          (firstMedia.mediaUrl as string) ??
-          null;
+        const pick = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+        thumbnailUrl = pick(firstMedia.url) ?? pick(firstMedia.previewUrl) ?? pick(firstMedia.mediaUrl);
+        isVideo = firstMedia.type === "video" || firstMedia.type === "animated_gif";
       }
     }
 
@@ -174,7 +196,7 @@ export function normalizeTwitterDataset(rawData: unknown[]): AdapterResult {
       platform_post_id: platformPostId,
       url: postUrl,
       caption: data.postText ?? data.text ?? null,
-      media_type: thumbnailUrl ? "IMAGE" : "TEXT",
+      media_type: isVideo ? "VIDEO" : thumbnailUrl ? "IMAGE" : "TEXT",
       posted_at: postedAt,
       thumbnail_url: thumbnailUrl,
       metrics: {
@@ -194,14 +216,8 @@ export function normalizeTwitterDataset(rawData: unknown[]): AdapterResult {
       accountsMap.set(cleanHandle, {
         platform: "x",
         handle: cleanHandle,
-        followers:
-          typeof data.author?.followersCount === "number" && data.author.followersCount >= 0
-            ? data.author.followersCount
-            : null,
-        following:
-          typeof data.author?.friendsCount === "number" && data.author.friendsCount >= 0
-            ? data.author.friendsCount
-            : null,
+        followers: nonNegative(data.author?.followersCount ?? data.author?.followers),
+        following: nonNegative(data.author?.friendsCount ?? data.author?.following),
         post_count: null,
       });
     }
@@ -217,13 +233,28 @@ export class TwitterAdapter implements IPlatformAdapter {
   readonly platform = "x" as const;
 
   /**
-   * Generates input for Part A discovery using scraper_one/x-profile-posts-scraper (Fo9GoU5wC270BgcBr).
+   * Generates input for Part A discovery. The default actor is xquik/x-tweet-scraper (twitterHandles /
+   * maxItemsPerTarget / since); it has no per-run profile cap on the Apify free plan, unlike
+   * scraper_one/x-profile-posts-scraper (5 profiles per run). The scraper_one fields are sent too, so
+   * switching the actor back in Settings keeps working; each actor ignores the other's fields.
+   *
+   * Retweets are excluded at the source (they would also use up the per-account slots).
+   * Without a date (Apify Schedules freeze their input) a relative "last 2 days" window is used.
    */
-  buildDiscoveryInput(handles: string[], _newerThanDate?: string): Record<string, unknown> {
+  buildDiscoveryInput(handles: string[], newerThanDate?: string, postLimit?: number): Record<string, unknown> {
     const profileUrls = handles.map((h) => buildTwitterProfileUrl(h));
+    const limit = postLimit && postLimit > 0 ? postLimit : 10;
     return {
+      twitterHandles: handles.map((h) => h.replace(/^@/, "")),
+      maxItemsPerTarget: limit,
+      // xquik reads resultsLimit / count (sent for scraper_one) as aliases of its RUN-WIDE maxItems,
+      // which would stop the whole run after `limit` tweets. An explicit maxItems wins over the aliases.
+      maxItems: limit * handles.length,
+      tweetTypes: { excludeRetweets: true },
+      ...(newerThanDate ? { since: newerThanDate } : { within_time: "2d" }),
+      queryType: "Latest",
       profileUrls,
-      resultsLimit: 10,
+      resultsLimit: limit,
       // A pinned (usually old) post would use up one of the per-account slots and then be dropped
       // by the today-only day window, so pinned posts are skipped.
       skipPinnedPosts: true,

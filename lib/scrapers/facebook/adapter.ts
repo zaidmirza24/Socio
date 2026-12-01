@@ -47,7 +47,11 @@ export function buildFacebookProfileUrl(handle: string): string {
 }
 
 /**
- * Zod schema for Facebook Post Scraper item (AtBpiepuIUNs2k2ku / CaeV1AcRJULMI4vJ3).
+ * Zod schema for Facebook post items. Accepts both actor shapes:
+ * - socialscrapers/facebook-profile-posts-scraper (MoXlcsY3Nas2y9WS3, discovery):
+ *   reactionsCount / commentsCount / sharesCount, timestamp (Unix s), authorId / profileId / inputUrl, media[]
+ * - curious_coder/facebook-post-scraper (AtBpiepuIUNs2k2ku) and the refresh actor (CaeV1AcRJULMI4vJ3):
+ *   reactionCount / commentCount / shareCount, createdAtUnix, user / author, attachments[]
  */
 export const rawFacebookItemSchema = z.object({
   id: z.union([z.string(), z.number()]).optional().nullable(),
@@ -58,9 +62,22 @@ export const rawFacebookItemSchema = z.object({
   message: z.string().optional().nullable(),
   createdAt: z.union([z.string(), z.number()]).optional().nullable(),
   createdAtUnix: z.number().optional().nullable(),
+  timestamp: z.union([z.string(), z.number()]).optional().nullable(),
   reactionCount: z.number().int().optional().nullable(),
   commentCount: z.number().int().optional().nullable(),
   shareCount: z.number().int().optional().nullable(),
+  reactionsCount: z.number().int().optional().nullable(),
+  commentsCount: z.number().int().optional().nullable(),
+  sharesCount: z.number().int().optional().nullable(),
+  authorId: z.union([z.string(), z.number()]).optional().nullable(),
+  authorUrl: z.string().optional().nullable(),
+  authorName: z.string().optional().nullable(),
+  /** Timeline the post was read from, and the profile URL we sent for it (socialscrapers). */
+  profileId: z.union([z.string(), z.number()]).optional().nullable(),
+  inputUrl: z.string().optional().nullable(),
+  // Loose on purpose: an unexpected shape here must not make the whole post fail validation.
+  media: z.unknown().optional(),
+  video: z.unknown().optional(),
   user: z.object({
     id: z.union([z.string(), z.number()]).optional().nullable(),
     name: z.string().optional().nullable(),
@@ -107,14 +124,21 @@ export function normalizeFacebookDataset(rawData: unknown[]): AdapterResult {
       continue;
     }
 
-    // Resolve author handle
-    // Prefer the author's profile URL, then the post URL's owner segment. The display name is only
-    // usable when it is a single token (e.g. a vanity name) - "Rahul Sharma" is not a handle.
+    // Resolve author handle.
+    // 1. The profile URL we sent (inputUrl) is built from the stored account handle, so it always
+    //    matches the account - but only when the timeline owner wrote the post (someone else's post
+    //    on their timeline belongs to that someone else).
+    // 2. Otherwise the author's profile URL, then the post URL's owner segment. The display name is
+    //    only usable when it is a single token (e.g. a vanity name) - "Rahul Sharma" is not a handle.
     const authorObj = data.user ?? data.author;
+    const authorId = data.authorId ?? authorObj?.id ?? null;
+    const ownPost =
+      data.profileId == null || authorId == null || String(data.profileId) === String(authorId);
     const cleanHandle =
-      extractFacebookHandle(authorObj?.url ?? "") ||
+      (ownPost ? extractFacebookHandle(data.inputUrl ?? "") : "") ||
+      extractFacebookHandle(data.authorUrl ?? authorObj?.url ?? "") ||
       extractFacebookHandle(postUrl) ||
-      extractFacebookHandle(authorObj?.name ?? "");
+      extractFacebookHandle(data.authorName ?? authorObj?.name ?? "");
     if (!cleanHandle) {
       console.warn("Skipping Facebook item: could not determine the author handle", postUrl);
       continue;
@@ -122,7 +146,7 @@ export function normalizeFacebookDataset(rawData: unknown[]): AdapterResult {
 
     // Parse timestamp (could be Unix timestamp in seconds, milliseconds, or ISO string)
     let postedAt: string | null = null;
-    const rawTime = data.createdAtUnix ?? data.createdAt;
+    const rawTime = data.createdAtUnix ?? data.createdAt ?? data.timestamp;
     if (typeof rawTime === "number") {
       // If seconds (10 digits), multiply by 1000
       const millis = rawTime < 1e11 ? rawTime * 1000 : rawTime;
@@ -141,15 +165,24 @@ export function normalizeFacebookDataset(rawData: unknown[]): AdapterResult {
     }
 
     // Likes / Reactions: preserve null if unmeasured, 0 if genuinely zero
-    const likes = typeof data.reactionCount === "number" && data.reactionCount >= 0 ? data.reactionCount : null;
-    const comments = typeof data.commentCount === "number" && data.commentCount >= 0 ? data.commentCount : null;
-    const shares = typeof data.shareCount === "number" && data.shareCount >= 0 ? data.shareCount : null;
+    const count = (v: number | null | undefined): number | null => (typeof v === "number" && v >= 0 ? v : null);
+    const likes = count(data.reactionCount ?? data.reactionsCount);
+    const comments = count(data.commentCount ?? data.commentsCount);
+    const shares = count(data.shareCount ?? data.sharesCount);
     // Facebook does NOT expose public view count on regular posts
     const views = null;
 
     // Extract first image thumbnail if present
     let thumbnailUrl: string | null = null;
-    if (data.attachments && data.attachments.length > 0) {
+    const mediaList = Array.isArray(data.media)
+      ? data.media.filter((m): m is Record<string, unknown> => typeof m === "object" && m !== null)
+      : [];
+    const firstMedia = mediaList[0];
+    const isVideo = (typeof data.video === "object" && data.video !== null) || firstMedia?.type === "video";
+    if (firstMedia) {
+      if (typeof firstMedia.thumbnailUrl === "string") thumbnailUrl = firstMedia.thumbnailUrl;
+      else if (typeof firstMedia.url === "string") thumbnailUrl = firstMedia.url;
+    } else if (data.attachments && data.attachments.length > 0) {
       const firstAtt = data.attachments[0];
       if (typeof firstAtt.url === "string") {
         thumbnailUrl = firstAtt.url;
@@ -164,7 +197,14 @@ export function normalizeFacebookDataset(rawData: unknown[]): AdapterResult {
       platform_post_id: platformPostId,
       url: postUrl,
       caption: data.text ?? data.message ?? null,
-      media_type: thumbnailUrl ? "IMAGE" : "TEXT",
+      media_type:
+        isVideo
+          ? "VIDEO"
+          : mediaList.length > 1
+            ? "CAROUSEL"
+            : thumbnailUrl
+              ? "IMAGE"
+              : "TEXT",
       posted_at: postedAt,
       thumbnail_url: thumbnailUrl,
       metrics: {
@@ -200,13 +240,23 @@ export class FacebookAdapter implements IPlatformAdapter {
   readonly platform = "facebook" as const;
 
   /**
-   * Generates input for Part A discovery using curious_coder/facebook-post-scraper (AtBpiepuIUNs2k2ku).
+   * Generates input for Part A discovery. The default actor is socialscrapers/facebook-profile-posts-scraper
+   * (startUrls / maxPostsPerProfile / onlyPostsNewerThan). The curious_coder/facebook-post-scraper fields
+   * (urls / count / scrapeUntil) are sent too, so switching the actor back in Settings keeps working;
+   * each actor ignores the other's fields.
+   *
+   * Without a date (Apify Schedules freeze their input, so a fixed date would go stale) the relative
+   * "2 days" is used: it always covers today's IST day, and ingestion applies the exact cut.
    */
-  buildDiscoveryInput(handles: string[], newerThanDate?: string): Record<string, unknown> {
+  buildDiscoveryInput(handles: string[], newerThanDate?: string, postLimit?: number): Record<string, unknown> {
     const urls = handles.map((h) => buildFacebookProfileUrl(h));
+    const limit = postLimit && postLimit > 0 ? postLimit : 10;
     const input: Record<string, unknown> = {
+      startUrls: urls,
+      maxPostsPerProfile: limit,
+      onlyPostsNewerThan: newerThanDate || "2 days",
       urls,
-      count: 10,
+      count: limit,
       sortType: "new_posts",
       outputFormat: "raw",
     };

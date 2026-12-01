@@ -71,6 +71,40 @@ describe("Facebook Adapter & Normalizer Tests", () => {
     assert.strictEqual(post3.metrics.views, null);
   });
 
+  it("Parses socialscrapers/facebook-profile-posts-scraper items", () => {
+    const fixturePath = path.join(process.cwd(), "tests/fixtures/apify_facebook_socialscrapers_dataset.json");
+    const rawData = JSON.parse(fs.readFileSync(fixturePath, "utf-8"));
+
+    const result = normalizeFacebookDataset(rawData);
+    assert.strictEqual(result.posts.length, 3);
+
+    // Own post on a numeric-id timeline: the handle comes from the URL we sent (inputUrl),
+    // even though authorUrl is a vanity link
+    const own = result.posts[0];
+    assert.strictEqual(own.account_handle, "100088669238658");
+    assert.strictEqual(own.platform_post_id, "1679274853567884");
+    assert.strictEqual(own.posted_at, "2026-11-30T05:10:00.000Z");
+    assert.strictEqual(own.caption, "Aaj ki post");
+    assert.strictEqual(own.metrics.likes, 710);
+    assert.strictEqual(own.metrics.comments, 39);
+    assert.strictEqual(own.metrics.shares, 53);
+    assert.strictEqual(own.metrics.views, null);
+    assert.strictEqual(own.media_type, "IMAGE");
+    assert.strictEqual(own.thumbnail_url, "https://scontent.xx.fbcdn.net/v/thumb1.png");
+
+    // Unmeasured counts stay null (never 0); Unix-seconds timestamp is used when createdAt is missing
+    const video = result.posts[1];
+    assert.strictEqual(video.account_handle, "pradumkashyapgzb");
+    assert.strictEqual(video.posted_at, "2026-11-30T06:00:00.000Z");
+    assert.strictEqual(video.metrics.likes, null);
+    assert.strictEqual(video.metrics.comments, 0);
+    assert.strictEqual(video.media_type, "VIDEO");
+
+    // Someone else's post on a volunteer's timeline belongs to its author, not the timeline owner
+    const visitor = result.posts[2];
+    assert.strictEqual(visitor.account_handle, "some.visitor");
+  });
+
   it("FacebookAdapter generates compliant discovery and refresh inputs", () => {
     const adapter = new FacebookAdapter();
     assert.strictEqual(adapter.platform, "facebook");
@@ -84,6 +118,16 @@ describe("Facebook Adapter & Normalizer Tests", () => {
     assert.strictEqual(discoveryInput.count, 10);
     assert.strictEqual(discoveryInput.sortType, "new_posts");
     assert.strictEqual(discoveryInput.scrapeUntil, "2026-02-15");
+    // socialscrapers/facebook-profile-posts-scraper fields
+    assert.deepStrictEqual(discoveryInput.startUrls, discoveryInput.urls);
+    assert.strictEqual(discoveryInput.maxPostsPerProfile, 10);
+    assert.strictEqual(discoveryInput.onlyPostsNewerThan, "2026-02-15");
+
+    // Post cap is passed through; without a date (frozen Apify Schedule input) a relative age is used
+    const scheduled = adapter.buildDiscoveryInput(["volunteer.rahul"], undefined, 6);
+    assert.strictEqual(scheduled.maxPostsPerProfile, 6);
+    assert.strictEqual(scheduled.onlyPostsNewerThan, "2 days");
+    assert.strictEqual(scheduled.scrapeUntil, undefined);
 
     // Refresh input (Part B per-post URLs)
     const refreshInput = adapter.buildRefreshInput([

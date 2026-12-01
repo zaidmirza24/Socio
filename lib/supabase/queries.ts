@@ -89,6 +89,8 @@ export interface RecentPostItem {
   likes: number | null;
   comments: number | null;
   views: number | null;
+  /** Shares (retweets on X). */
+  shares: number | null;
   /** Caption-match label. Unmatched posts are still listed with their engagement. */
   matchStatus: PostMatchStatus;
 }
@@ -760,6 +762,7 @@ interface PostListRow {
     likes: number | null;
     comments: number | null;
     views: number | null;
+    shares: number | null;
   }> | null;
 }
 
@@ -772,7 +775,7 @@ const POST_LIST_SELECT = `
   posted_at,
   match_status,
   account:accounts ( handle, volunteer_name, volunteer_id ),
-  post_snapshots ( snapshot_date, likes, comments, views )
+  post_snapshots ( snapshot_date, likes, comments, views, shares )
 `;
 
 function mapPostRow(post: PostListRow): RecentPostItem {
@@ -796,6 +799,7 @@ function mapPostRow(post: PostListRow): RecentPostItem {
     likes: latest?.likes ?? null,
     comments: latest?.comments ?? null,
     views: latest?.views ?? null,
+    shares: latest?.shares ?? null,
     matchStatus: (post.match_status as RecentPostItem["matchStatus"] | null) ?? "unmatched",
   };
 }

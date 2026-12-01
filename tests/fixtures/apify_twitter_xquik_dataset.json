@@ -1,0 +1,66 @@
+[
+  {
+    "input": "volunteer_anita",
+    "id": "2127327504860115292",
+    "text": "Campaign post with a video",
+    "retweetCount": 4,
+    "replyCount": 2,
+    "likeCount": 31,
+    "quoteCount": 1,
+    "viewCount": 640,
+    "isPinned": false,
+    "isQuoteStatus": false,
+    "isReply": false,
+    "isRetweet": false,
+    "type": "tweet",
+    "url": "https://x.com/Volunteer_Anita/status/2127327504860115292",
+    "createdAt": "Mon Nov 30 09:02:55 +0000 2026",
+    "media": [
+      {
+        "type": "video",
+        "mediaUrl": "https://pbs.twimg.com/amplify_video_thumb/1/img/thumb.jpg",
+        "expandedUrl": "https://x.com/Volunteer_Anita/status/2127327504860115292/video/1"
+      }
+    ],
+    "author": {
+      "id": "992652095307251712",
+      "username": "Volunteer_Anita",
+      "name": "Anita",
+      "followers": 2817,
+      "following": 414
+    }
+  },
+  {
+    "input": "volunteer_anita",
+    "id": "2127259999856656825",
+    "text": "RT of someone else's post",
+    "retweetCount": 882,
+    "replyCount": 55,
+    "likeCount": 3676,
+    "quoteCount": 11,
+    "viewCount": 32928,
+    "isRetweet": true,
+    "type": "retweet",
+    "url": "https://x.com/volunteer_anita/status/2127259999856656825",
+    "createdAt": "Mon Nov 30 04:34:41 +0000 2026",
+    "media": [],
+    "author": { "id": "992652095307251712", "username": "volunteer_anita", "followers": 2817, "following": 414 }
+  },
+  {
+    "input": "ravi_x",
+    "id": "2127346054425432465",
+    "text": "A reply by the volunteer",
+    "retweetCount": 0,
+    "replyCount": 0,
+    "likeCount": 2,
+    "quoteCount": 0,
+    "viewCount": 45,
+    "isRetweet": false,
+    "isReply": true,
+    "type": "reply",
+    "url": "https://x.com/ravi_x/status/2127346054425432465",
+    "createdAt": "Mon Nov 30 10:16:38 +0000 2026",
+    "media": [],
+    "author": { "id": "1001", "username": "ravi_x", "followers": 120, "following": 80 }
+  }
+]

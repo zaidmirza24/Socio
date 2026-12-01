@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatMetric } from "@/lib/utils";
 import { accountProfileHref, volunteerProfileHref } from "@/lib/utils/volunteer-links";
-import { ExternalLink, Heart, MessageCircle, Eye, Search } from "lucide-react";
+import { ExternalLink, Heart, MessageCircle, Eye, Repeat2, Search } from "lucide-react";
 import { getPostsPage, type PostsPageResult, type DateRangePreset } from "@/lib/supabase/queries";
 import { DateRangeFilter } from "@/components/analytics/DateRangeFilter";
 import { PlatformFilter } from "@/components/analytics/PlatformFilter";
@@ -9,7 +9,7 @@ import { PlatformBadge } from "@/components/ui/PlatformBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Pagination } from "@/components/ui/Pagination";
-import { parsePlatformFilter } from "@/lib/platform";
+import { parsePlatformFilter, engagementLabels } from "@/lib/platform";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +40,7 @@ const RANGE_TEXT: Record<DateRangePreset, string> = {
 export default async function PostsPage({ searchParams }: PostsPageProps) {
   const sp = await searchParams;
   const platform = parsePlatformFilter(sp?.platform);
+  const labels = engagementLabels(platform);
   const range: DateRangePreset =
     sp?.range === "today" || sp?.range === "7d" || sp?.range === "30d" || sp?.range === "180d" || sp?.range === "all"
       ? sp.range
@@ -162,7 +163,8 @@ export default async function PostsPage({ searchParams }: PostsPageProps) {
                 <th className="px-5 py-3.5">Format</th>
                 <th className="px-5 py-3.5">Published</th>
                 <th className="px-5 py-3.5 text-right">Likes</th>
-                <th className="px-5 py-3.5 text-right">Comments</th>
+                <th className="px-5 py-3.5 text-right" title={labels.hint}>{labels.comments}</th>
+                <th className="px-5 py-3.5 text-right" title={labels.hint}>{labels.shares}</th>
                 <th className="px-5 py-3.5 text-right">Views</th>
                 <th className="px-5 py-3.5 text-right"><span className="sr-only">Link</span></th>
               </tr>
@@ -170,7 +172,7 @@ export default async function PostsPage({ searchParams }: PostsPageProps) {
             <tbody className="divide-y divide-slate-200/80">
               {posts.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-6 py-16 text-center text-slate-500">
+                  <td colSpan={10} className="px-6 py-16 text-center text-slate-500">
                     <p className="text-sm font-medium text-slate-700">No posts found for this filter.</p>
                     <p className="text-xs text-slate-500 mt-1">
                       Try another platform, date range or search. New posts appear after someone runs “Collect data”.
@@ -237,9 +239,21 @@ export default async function PostsPage({ searchParams }: PostsPageProps) {
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-right font-mono tabular-nums">
-                      <span className="inline-flex items-center gap-1 text-teal-600 font-semibold">
+                      <span
+                        className="inline-flex items-center gap-1 text-teal-600 font-semibold"
+                        title={post.platform === "x" ? "Replies" : "Comments"}
+                      >
                         <MessageCircle className="h-3 w-3" />
                         {formatMetric(post.comments)}
+                      </span>
+                    </td>
+                    <td className="px-5 py-3.5 text-right font-mono tabular-nums">
+                      <span
+                        className="inline-flex items-center gap-1 text-indigo-600 font-semibold"
+                        title={post.platform === "x" ? "Retweets" : "Shares"}
+                      >
+                        <Repeat2 className="h-3 w-3" />
+                        {formatMetric(post.shares)}
                       </span>
                     </td>
                     <td className="px-5 py-3.5 text-right font-mono tabular-nums">

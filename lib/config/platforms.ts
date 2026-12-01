@@ -28,7 +28,9 @@ export const PLATFORM_CONFIG: Record<PlatformType, PlatformConfigItem> = {
     enabled: false,
     discoveryEnabled: false,
     refreshEnabled: false,
-    discoveryActorId: process.env.APIFY_FACEBOOK_ACTOR_ID || "AtBpiepuIUNs2k2ku",
+    // socialscrapers/facebook-profile-posts-scraper: reads the whole public timeline (the previous
+    // curious_coder actor, AtBpiepuIUNs2k2ku, only saw ~3 posts per profile without login).
+    discoveryActorId: process.env.APIFY_FACEBOOK_ACTOR_ID || "MoXlcsY3Nas2y9WS3",
     refreshActorId: process.env.APIFY_FACEBOOK_POST_ACTOR_ID || "CaeV1AcRJULMI4vJ3",
     resultsLimit: 10,
     batchSize: 30,
@@ -38,7 +40,9 @@ export const PLATFORM_CONFIG: Record<PlatformType, PlatformConfigItem> = {
     enabled: false,
     discoveryEnabled: false,
     refreshEnabled: false,
-    discoveryActorId: process.env.APIFY_TWITTER_ACTOR_ID || "Fo9GoU5wC270BgcBr",
+    // xquik/x-tweet-scraper: all handles in one run, also on the Apify free plan (the previous
+    // scraper_one actor, Fo9GoU5wC270BgcBr, only handles the first 5 profiles per run on the free plan).
+    discoveryActorId: process.env.APIFY_TWITTER_ACTOR_ID || "wAusCMrm284Voaw86",
     refreshActorId: process.env.APIFY_TWITTER_POST_ACTOR_ID || "73fHdfmMLDzePgHob",
     resultsLimit: 10,
     batchSize: 5, // Free plan rate-limit friendly

@@ -14,11 +14,11 @@ describe("Phase 1: Foundation & Platform Engine Verification", () => {
     assert.strictEqual(instaConfig.refreshActorId, "nH2AHrwxeTRJoN5hX");
 
     const fbConfig = getPlatformConfig("facebook");
-    assert.strictEqual(fbConfig.discoveryActorId, "AtBpiepuIUNs2k2ku");
+    assert.strictEqual(fbConfig.discoveryActorId, "MoXlcsY3Nas2y9WS3");
     assert.strictEqual(fbConfig.refreshActorId, "CaeV1AcRJULMI4vJ3");
 
     const xConfig = getPlatformConfig("x");
-    assert.strictEqual(xConfig.discoveryActorId, "Fo9GoU5wC270BgcBr");
+    assert.strictEqual(xConfig.discoveryActorId, "wAusCMrm284Voaw86");
     assert.strictEqual(xConfig.refreshActorId, "73fHdfmMLDzePgHob");
   });
 

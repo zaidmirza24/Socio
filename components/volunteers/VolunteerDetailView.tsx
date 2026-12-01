@@ -33,7 +33,7 @@ import { EngagementTrendChart } from "@/components/charts/EngagementTrendChart";
 import { DateRangeFilter } from "@/components/analytics/DateRangeFilter";
 import { PlatformBadge } from "@/components/ui/PlatformBadge";
 import { AddAccountButton } from "@/components/volunteers/AddAccountButton";
-import { platformLabel as labelOf } from "@/lib/platform";
+import { platformLabel as labelOf, engagementLabels } from "@/lib/platform";
 import { accountProfileHref } from "@/lib/utils/volunteer-links";
 import type { VolunteerProfileData, DateRangePreset } from "@/lib/supabase/queries";
 
@@ -88,6 +88,8 @@ export function VolunteerDetailView({ data, initialRange = "today" }: VolunteerD
   const platform = account.platform ?? "instagram";
   const PlatformIcon = platformIcon(platform);
   const platformLabel = labelOf(platform);
+  // X calls comments "replies" and shares "retweets"; a combined volunteer page uses its platform filter.
+  const labels = engagementLabels(isVolunteerScope ? platformFilter : platform);
   const backHref = isFromMatrix
     ? "/dashboard?view=matrix"
     : isFromVolunteers
@@ -710,7 +712,8 @@ export function VolunteerDetailView({ data, initialRange = "today" }: VolunteerD
                     <th className="px-6 py-3">Type</th>
                     <th className="px-6 py-3">Posted Date</th>
                     <th className="px-6 py-3 text-right">Likes</th>
-                    <th className="px-6 py-3 text-right">Comments</th>
+                    <th className="px-6 py-3 text-right" title={labels.hint}>{labels.comments}</th>
+                    <th className="px-6 py-3 text-right" title={labels.hint}>{labels.shares}</th>
                     <th className="px-6 py-3 text-right">Views</th>
                     <th className="px-6 py-3 text-right">Quotes</th>
                     <th className="px-6 py-3 text-right">Actions</th>
@@ -719,7 +722,7 @@ export function VolunteerDetailView({ data, initialRange = "today" }: VolunteerD
                 <tbody className="divide-y divide-slate-100">
                   {filteredPosts.length === 0 ? (
                     <tr>
-                      <td colSpan={isVolunteerScope ? 9 : 8} className="px-6 py-10 text-center text-sm text-slate-500">
+                      <td colSpan={isVolunteerScope ? 10 : 9} className="px-6 py-10 text-center text-sm text-slate-500">
                         No posts found matching filter.
                       </td>
                     </tr>
@@ -750,6 +753,12 @@ export function VolunteerDetailView({ data, initialRange = "today" }: VolunteerD
                         </td>
                         <td className="px-6 py-3.5 text-right font-semibold text-teal-600">
                           {formatMetric(post.comments)}
+                        </td>
+                        <td
+                          className="px-6 py-3.5 text-right font-semibold text-indigo-600"
+                          title={post.platform === "x" ? "Retweets" : "Shares"}
+                        >
+                          {formatMetric(post.shares)}
                         </td>
                         <td className="px-6 py-3.5 text-right font-medium text-slate-600">
                           {formatMetric(post.views)}

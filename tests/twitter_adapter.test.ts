@@ -75,6 +75,36 @@ describe("Twitter/X Adapter & Normalizer Tests", () => {
     assert.strictEqual(post3.metrics.views, null); // Refresh actor doesn't return viewCount
   });
 
+  it("Parses xquik/x-tweet-scraper items and drops the volunteer's retweets", () => {
+    const fixturePath = path.join(process.cwd(), "tests/fixtures/apify_twitter_xquik_dataset.json");
+    const rawData = JSON.parse(fs.readFileSync(fixturePath, "utf-8"));
+
+    const result = normalizeTwitterDataset(rawData);
+
+    // 3 rows: own tweet, a retweet (someone else's post: dropped), own reply
+    assert.strictEqual(result.posts.length, 2);
+    assert.ok(!result.posts.some((p) => p.platform_post_id === "2127259999856656825"));
+
+    const tweet = result.posts[0];
+    assert.strictEqual(tweet.platform_post_id, "2127327504860115292");
+    assert.strictEqual(tweet.account_handle, "volunteer_anita"); // lower-cased
+    assert.strictEqual(tweet.posted_at, "2026-11-30T09:02:55.000Z"); // Twitter date format parsed
+    assert.strictEqual(tweet.metrics.likes, 31);
+    assert.strictEqual(tweet.metrics.comments, 2); // replies
+    assert.strictEqual(tweet.metrics.shares, 4); // retweets of this tweet
+    assert.strictEqual(tweet.metrics.quotes, 1);
+    assert.strictEqual(tweet.metrics.views, 640);
+    assert.strictEqual(tweet.media_type, "VIDEO");
+    assert.strictEqual(tweet.thumbnail_url, "https://pbs.twimg.com/amplify_video_thumb/1/img/thumb.jpg");
+    assert.strictEqual(result.accounts.get("volunteer_anita")?.followers, 2817);
+    assert.strictEqual(result.accounts.get("volunteer_anita")?.following, 414);
+
+    const reply = result.posts[1];
+    assert.strictEqual(reply.account_handle, "ravi_x");
+    assert.strictEqual(reply.metrics.shares, 0); // genuine zero stays 0
+    assert.strictEqual(reply.media_type, "TEXT");
+  });
+
   it("TwitterAdapter generates compliant discovery and refresh inputs", () => {
     const adapter = new TwitterAdapter();
     assert.strictEqual(adapter.platform, "x");
@@ -87,6 +117,20 @@ describe("Twitter/X Adapter & Normalizer Tests", () => {
     ]);
     assert.strictEqual(discoveryInput.resultsLimit, 10);
     assert.strictEqual(discoveryInput.skipPinnedPosts, true); // pinned old posts would waste a daily slot
+
+    // xquik/x-tweet-scraper fields: every handle in one run, retweets excluded at the source
+    assert.deepStrictEqual(discoveryInput.twitterHandles, ["volunteer_anita", "rohit_activist"]);
+    assert.strictEqual(discoveryInput.maxItemsPerTarget, 10);
+    // Run-wide cap must cover every handle (xquik treats resultsLimit/count as run-wide aliases)
+    assert.strictEqual(discoveryInput.maxItems, 20);
+    assert.deepStrictEqual(discoveryInput.tweetTypes, { excludeRetweets: true });
+    // No date (frozen Apify Schedule input) -> relative window; a date -> since
+    assert.strictEqual(discoveryInput.within_time, "2d");
+    const dated = adapter.buildDiscoveryInput(["@volunteer_anita"], "2026-11-29", 6);
+    assert.strictEqual(dated.since, "2026-11-29");
+    assert.strictEqual(dated.within_time, undefined);
+    assert.strictEqual(dated.maxItemsPerTarget, 6);
+    assert.deepStrictEqual(dated.twitterHandles, ["volunteer_anita"]);
 
     // Refresh input (Part B per-tweet URLs)
     const refreshInput = adapter.buildRefreshInput([

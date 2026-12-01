@@ -24,7 +24,7 @@ export function buildDiscoveryRunInput(
     };
   }
 
-  const base = getPlatformAdapter(platform).buildDiscoveryInput(clean, options.onlyPostsNewerThan);
+  const base = getPlatformAdapter(platform).buildDiscoveryInput(clean, options.onlyPostsNewerThan, options.postLimit);
   return {
     ...base,
     ...(options.postLimit ? { resultsLimit: options.postLimit, count: options.postLimit } : {}),
